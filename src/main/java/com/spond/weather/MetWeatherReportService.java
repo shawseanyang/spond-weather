@@ -13,21 +13,24 @@ import java.time.temporal.ChronoUnit;
 @Service
 public class MetWeatherReportService implements WeatherReportService {
 
-    private static final String MET_API_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact";
+    private final String metApiUrl;
     // Unique User-Agent as required by met.no Terms of Service
     private static final String USER_AGENT = "SpondCodingChallenge/1.0 github.com/seanyang/spond-coding-challenge";
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
 
-    public MetWeatherReportService(RestClient.Builder restClientBuilder, ObjectMapper objectMapper) {
+    public MetWeatherReportService(RestClient.Builder restClientBuilder,
+            ObjectMapper objectMapper,
+            @org.springframework.beans.factory.annotation.Value("${met.api.url}") String metApiUrl) {
         this.restClient = restClientBuilder.build();
         this.objectMapper = objectMapper;
+        this.metApiUrl = metApiUrl;
     }
 
     @Override
     public WeatherReport getWeatherReport(Event event) {
-        String uri = UriComponentsBuilder.fromHttpUrl(MET_API_URL)
+        String uri = UriComponentsBuilder.fromHttpUrl(metApiUrl)
                 .queryParam("lat", event.getLatitude())
                 .queryParam("lon", event.getLongitude())
                 .toUriString();
