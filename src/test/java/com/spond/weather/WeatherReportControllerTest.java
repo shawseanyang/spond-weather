@@ -40,4 +40,15 @@ public class WeatherReportControllerTest {
                 .andExpect(jsonPath("$.temperature").value(15.5))
                 .andExpect(jsonPath("$.windSpeed").value(4.2));
     }
+
+    @Test
+    public void getWeather_withInvalidParameters_returnsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/weather")
+                .param("lat", "invalid-lat")
+                .param("lon", "9.58")
+                .param("start", "2023-10-10T12:00:00Z")
+                .param("end", "2023-10-10T14:00:00Z")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+    }
 }
