@@ -57,8 +57,4 @@ curl "http://localhost:8080/api/weather?lat=59.91&lon=10.75&start=2023-10-10T12:
 
 ## Design Decisions
 
-- **Architecture**: Spring Boot for the service framework.
-- **Caching**: Simple in-memory `ConcurrentHashMap` for caching responses. The key is the `Event` object. This is sufficient for the scale of this exercise (80 QPS). For production, a distributed cache like Redis would be better.
-- **API Client**: `RestClient` (Spring 6) for non-blocking HTTP requests.
-- **External API**: Uses `met.no` Locationforecast 2.0 Compact endpoint.
-- **Data Selection**: Currently selects the forecast point closest to the event start time.
+See [Design Document](DESIGN_DOC.md)
