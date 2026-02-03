@@ -6,7 +6,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -18,16 +20,19 @@ public class WeatherReportCacherTest {
     @Mock
     private WeatherReportService delegate;
 
+    private MutableClock clock;
     private WeatherReportCacher cacher;
+    private final Instant NOW = Instant.parse("2023-01-01T12:00:00Z");
 
     @BeforeEach
     public void setUp() {
-        cacher = new WeatherReportCacher(delegate);
+        clock = new MutableClock(NOW, java.time.ZoneId.of("UTC"));
+        cacher = new WeatherReportCacher(delegate, clock);
     }
 
     @Test
     public void getWeatherReport_delegatesOnCacheMiss() {
-        Event event = new Event(10.0, 10.0, Instant.now(), Instant.now().plusSeconds(3600));
+        Event event = new Event(10.0, 10.0, NOW, NOW.plusSeconds(3600));
         WeatherReport report = new WeatherReport(10.0, 5.0);
 
         when(delegate.getWeatherReport(event)).thenReturn(report);
@@ -40,7 +45,7 @@ public class WeatherReportCacherTest {
 
     @Test
     public void getWeatherReport_usesCacheOnHit() {
-        Event event = new Event(10.0, 10.0, Instant.now(), Instant.now().plusSeconds(3600));
+        Event event = new Event(10.0, 10.0, NOW, NOW.plusSeconds(3600));
         WeatherReport report = new WeatherReport(10.0, 5.0);
 
         when(delegate.getWeatherReport(event)).thenReturn(report);
@@ -54,34 +59,71 @@ public class WeatherReportCacherTest {
 
     @Test
     public void getWeatherReport_refreshesOnStale() {
-        // This test is tricky because cache checks Instant.now() internally.
-        // We can't easily mock Instant.now() without a Clock bean or similar mechanism.
-        // For simplicity, we assume the TTL is 2 hours.
-        // To properly test this without waiting, we'd need to inject a Clock into
-        // WeatherReportCacher.
-        // For this coding challenge, I will skip strict time-based testing or refactor
-        // to use Clock if needed.
-        // However, we can test fallback mechanism which is more critical.
+        Event event = new Event(10.0, 10.0, NOW, NOW.plusSeconds(3600));
+        WeatherReport report1 = new WeatherReport(10.0, 5.0);
+        WeatherReport report2 = new WeatherReport(12.0, 6.0);
+
+        when(delegate.getWeatherReport(event)).thenReturn(report1).thenReturn(report2);
+
+        // 1. First call, cache miss, populates cache at time NOW
+        cacher.getWeatherReport(event);
+
+        // 2. Advance time beyond TTL (2 hours)
+        clock.setInstant(NOW.plus(2, ChronoUnit.HOURS).plusSeconds(1));
+
+        // 3. Second call, should detect stale and call delegate again
+        WeatherReport result = cacher.getWeatherReport(event);
+
+        assertEquals(report2, result);
+        verify(delegate, times(2)).getWeatherReport(event);
     }
 
     @Test
     public void getWeatherReport_fallsBackToStaleOnException() {
-        Event event = new Event(10.0, 10.0, Instant.now(), Instant.now().plusSeconds(3600));
+        Event event = new Event(10.0, 10.0, NOW, NOW.plusSeconds(3600));
         WeatherReport report = new WeatherReport(10.0, 5.0);
 
         when(delegate.getWeatherReport(event)).thenReturn(report).thenThrow(new RuntimeException("API down"));
 
-        cacher.getWeatherReport(event); // Populate cache
+        // 1. Populate cache
+        cacher.getWeatherReport(event);
 
-        // Now simulate time passing if we could, OR just rely on logic that fallback
-        // happens on exception.
-        // But fallback only happens if we try to call delegate.
-        // Delegate is only called if cache is missing or stale.
-        // Since we can't easily make it stale without Clock, this test case is hard to
-        // trigger unless we force remove or something.
+        // 2. Advance time to make it stale
+        clock.setInstant(NOW.plus(2, ChronoUnit.HOURS).plusSeconds(1));
 
-        // Actually, if it's NOT stale, it returns cached.
-        // If it IS stale, it calls delegate. If delegate fails, it returns stale.
-        // So we need to make it stale.
+        // 3. Call again, delegate throws exception
+        WeatherReport result = cacher.getWeatherReport(event);
+
+        assertEquals(report, result);
+        verify(delegate, times(2)).getWeatherReport(event);
+    }
+
+    private static class MutableClock extends Clock {
+        private Instant instant;
+        private final java.time.ZoneId zone;
+
+        public MutableClock(Instant instant, java.time.ZoneId zone) {
+            this.instant = instant;
+            this.zone = zone;
+        }
+
+        public void setInstant(Instant instant) {
+            this.instant = instant;
+        }
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return zone;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return new MutableClock(instant, zone);
+        }
+
+        @Override
+        public Instant instant() {
+            return instant;
+        }
     }
 }

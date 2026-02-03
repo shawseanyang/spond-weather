@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
@@ -23,6 +24,7 @@ public class WeatherReportCacher implements WeatherReportService {
 
     private final WeatherReportService delegate;
     private final Map<Event, CachedReport> cache = new ConcurrentHashMap<>();
+    private final Clock clock;
 
     /**
      * Uses the MetWeatherReportService as the delegate. Can be changed to use a
@@ -30,9 +32,11 @@ public class WeatherReportCacher implements WeatherReportService {
      * 
      * @param delegate The WeatherReportService to query to get weather reports and
      *                 populate the cache.
+     * @param clock    The clock to use for checking cache expiration.
      */
-    public WeatherReportCacher(@Qualifier("metWeatherReportService") WeatherReportService delegate) {
+    public WeatherReportCacher(@Qualifier("metWeatherReportService") WeatherReportService delegate, Clock clock) {
         this.delegate = delegate;
+        this.clock = clock;
     }
 
     @Override
@@ -50,7 +54,7 @@ public class WeatherReportCacher implements WeatherReportService {
         // cached value if available.
         try {
             WeatherReport report = delegate.getWeatherReport(event);
-            cache.put(event, new CachedReport(report, Instant.now()));
+            cache.put(event, new CachedReport(report, Instant.now(clock)));
             return report;
         } catch (Exception e) {
             // Fallback to stale cache if available
@@ -68,7 +72,7 @@ public class WeatherReportCacher implements WeatherReportService {
      * @return True if the cached report is within TTL, false otherwise.
      */
     private boolean isFresh(CachedReport cached) {
-        return cached.messageTimestamp().plus(CACHE_TTL_HOURS, ChronoUnit.HOURS).isAfter(Instant.now());
+        return cached.messageTimestamp().plus(CACHE_TTL_HOURS, ChronoUnit.HOURS).isAfter(Instant.now(clock));
     }
 
     /**
