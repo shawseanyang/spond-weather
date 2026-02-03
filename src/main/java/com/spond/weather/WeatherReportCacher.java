@@ -24,6 +24,13 @@ public class WeatherReportCacher implements WeatherReportService {
     private final WeatherReportService delegate;
     private final Map<Event, CachedReport> cache = new ConcurrentHashMap<>();
 
+    /**
+     * Uses the MetWeatherReportService as the delegate. Can be changed to use a
+     * different WeatherReportService by changing the @Qualifier.
+     * 
+     * @param delegate The WeatherReportService to query to get weather reports and
+     *                 populate the cache.
+     */
     public WeatherReportCacher(@Qualifier("metWeatherReportService") WeatherReportService delegate) {
         this.delegate = delegate;
     }
@@ -35,12 +42,12 @@ public class WeatherReportCacher implements WeatherReportService {
         if (cached != null) {
             if (isFresh(cached)) {
                 return cached.report();
-            } else {
-                // Remove stale entry
-                cache.remove(event);
             }
+            // If stale, we keep it in the map for now in case we need to fallback to it
         }
 
+        // Attempt to refresh the cache. If the delegate fails, we fallback to the stale
+        // cached value if available.
         try {
             WeatherReport report = delegate.getWeatherReport(event);
             cache.put(event, new CachedReport(report, Instant.now()));
@@ -54,10 +61,22 @@ public class WeatherReportCacher implements WeatherReportService {
         }
     }
 
+    /**
+     * Checks if the cached report is within TTL.
+     * 
+     * @param cached The cached report to check.
+     * @return True if the cached report is within TTL, false otherwise.
+     */
     private boolean isFresh(CachedReport cached) {
         return cached.messageTimestamp().plus(CACHE_TTL_HOURS, ChronoUnit.HOURS).isAfter(Instant.now());
     }
 
+    /**
+     * A record to store the cached weather report and creation timestamp.
+     * 
+     * @param report           The weather report to cache.
+     * @param messageTimestamp The timestamp of when the report was last cached.
+     */
     private record CachedReport(WeatherReport report, Instant messageTimestamp) {
     }
 }
