@@ -10,8 +10,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Caching decorator for WeatherReportService.
- * Caches results for 2 hours.
+ * Local in-memory caching implementation for WeatherReportService.
+ * 
+ * Can be interchanged with other implementations such as a Redis-based cache.
+ * Keeps a TTL of 2 hours.
  */
 @Service
 @Primary
