@@ -131,4 +131,16 @@ public class MetWeatherReportServiceTest {
         // Assert
         assertEquals(10.0, report.getTemperature(), 0.001);
     }
+
+    @Test
+    public void getWeatherReport_serverError_throwsException() {
+        // Arrange
+        Event event = new Event(9.58, 60.1, Instant.now(), Instant.now().plusSeconds(3600));
+
+        server.expect(requestTo("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=60.1&lon=9.58"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withServerError());
+
+        // Act & Assert
+        org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> service.getWeatherReport(event));
+    }
 }
