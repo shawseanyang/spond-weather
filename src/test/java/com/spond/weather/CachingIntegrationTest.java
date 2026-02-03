@@ -23,7 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * populated and used correctly.
  * 
  * Sends two requests with the same parameters and verifies that the Wiremock is
- * called once since the second request should be served from the cache.
+ * called once since the second request should be served from the cache. Then,
+ * sends a third request with different parameters and verifies that the
+ * Wiremock is called a second time since this is an uncached value.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class CachingIntegrationTest {
